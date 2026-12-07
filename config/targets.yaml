@@ -1,0 +1,77 @@
+environment: local-lab
+
+host:
+  enabled: true
+  cpu_warn_pct: 80.0
+  cpu_crit_pct: 95.0
+  mem_warn_pct: 85.0
+  mem_crit_pct: 95.0
+  disk_warn_pct: 80.0
+  disk_crit_pct: 90.0
+  inode_warn_pct: 80.0
+  inode_crit_pct: 90.0
+  disk_paths:
+    - "/"
+  services:
+    linux:
+      - "ssh"
+      - "cron"
+    windows:
+      - "EventLog"
+      - "WinRM"
+    darwin:
+      - "syslogd"
+
+network:
+  enabled: true
+  dns:
+    - host: "example.com"
+      record_type: "A"
+      timeout_seconds: 3.0
+  tcp:
+    - name: "lab-nginx-tcp"
+      host: "127.0.0.1"
+      port: 8080
+      timeout_seconds: 2.0
+  http:
+    - name: "lab-nginx-http"
+      url: "http://127.0.0.1:8080/"
+      expected_status: 200
+      timeout_seconds: 3.0
+      latency_warn_ms: 500
+      latency_crit_ms: 1500
+    - name: "example-https"
+      url: "https://example.com"
+      expected_status: 200
+      timeout_seconds: 5.0
+      latency_warn_ms: 1000
+      latency_crit_ms: 3000
+  ssl:
+    - name: "example-tls"
+      host: "example.com"
+      port: 443
+      warn_days: 30
+      crit_days: 7
+      timeout_seconds: 5.0
+
+docker:
+  enabled: true
+  # Empty list monitors all containers; specify names like ["lab-nginx", "lab-failing-worker"] to filter
+  containers: []
+  log_tail_lines: 100
+  error_patterns:
+    - '\bERROR\b'
+    - '\bCRITICAL\b'
+    - '\bFATAL\b'
+    - 'Timeout|timed out'
+    - 'Traceback \(most recent call last\)'
+    - 'OOMKilled|OutOfMemoryError'
+
+alerting:
+  enabled: true
+  cooldown_seconds: 1800
+  state_file: "state/incident_cache.json"
+  report_file: "reports/latest_health.json"
+  jira:
+    project_key: "OPS"
+    issue_type: "Incident"

@@ -1,0 +1,28 @@
+services:
+  lab-nginx:
+    image: nginx:alpine
+    container_name: lab-nginx
+    ports:
+      - "8080:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  lab-failing-worker:
+    image: alpine:3.20
+    container_name: lab-failing-worker
+    restart: "no"
+    command:
+      - /bin/sh
+      - -c
+      - |
+        echo "[INFO] Worker booted; connecting to upstream queue..."
+        sleep 2
+        echo "[ERROR] Upstream database connection Timeout after 3000ms on db-primary:5432" >&2
+        echo "Traceback (most recent call last):" >&2
+        echo "  File \"/app/worker.py\", line 42, in process_batch" >&2
+        echo "    raise TimeoutError('Connection pool exhausted')" >&2
+        echo "[CRITICAL] Fatal worker exception; aborting process with exit code 1" >&2
+        exit 1
