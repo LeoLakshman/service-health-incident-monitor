@@ -1,6 +1,23 @@
 # Service Health & Incident Monitor
 
-A cross-platform **Tier 2/3 infrastructure monitoring and automated JIRA incident triage** tool built in Python and Bash. It collects host diagnostics, network/DNS/HTTP/SSL telemetry, and Docker container log anomalies, maps failures to SLA-aligned severities (`P1 Critical`, `P2 High`, `P3 Medium`), and manages deduplicated JIRA Cloud incidents with actionable runbooks.
+[![Live Demo](https://img.shields.io/badge/Live%20Ops%20Dashboard-Render-46E3B7?style=for-the-badge&logo=render&logoColor=white)](https://service-health-incident-monitor-uu8r.onrender.com)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![Bash](https://img.shields.io/badge/Linux-Bash%20Diagnostics-4EAA25?style=for-the-badge&logo=gnu-bash&logoColor=white)](#5-standalone-linux-bash-health-check)
+[![Docker](https://img.shields.io/badge/Docker-Test%20Lab-2496ED?style=for-the-badge&logo=docker&logoColor=white)](#4-spin-up-the-local-docker-failure-detection-lab)
+[![Pytest](https://img.shields.io/badge/Tests-17%20Passing-22C55E?style=for-the-badge&logo=pytest&logoColor=white)](#running-tests)
+
+A cross-platform **Tier 2/3 infrastructure monitoring and automated JIRA incident triage** platform built in Python and Bash. Collects host diagnostics, network/DNS/HTTP/SSL telemetry, and Docker container log anomalies, maps failures to SLA-aligned severities (`P1 Critical`, `P2 High`, `P3 Medium`), and manages deduplicated JIRA Cloud incidents with actionable runbooks.
+
+---
+
+## Live Interactive Demo
+
+| Surface | Live URL | What to Try |
+| :--- | :--- | :--- |
+| **Live Ops Web Dashboard** | https://service-health-incident-monitor-uu8r.onrender.com | Click **Run Live Health Scan** or **Simulate P1 Incident + JIRA Triage** twice to observe `CREATED` → `SUPPRESSED` cooldown deduplication and ADF payloads |
+| **Live JSON Report API** | https://service-health-incident-monitor-uu8r.onrender.com/api/report | Inspect real-time container host telemetry, DNS/TLS checks, and persisted incident state |
+
+> **Note:** Hosted on Render Free Tier — if the service has been idle for 15+ minutes, the initial request takes ~30–60s to wake up.
 
 ---
 
@@ -14,7 +31,7 @@ A cross-platform **Tier 2/3 infrastructure monitoring and automated JIRA inciden
                                            |
                                            v
 +----------------------------------------------------------------------------------------+
-|                                  main.py (CLI Runner)                                  |
+|                        main.py (CLI)  &  web_dashboard.py (Web UI)                     |
 |         --config config/targets.yaml  --dry-run  --once  --interval 60                 |
 +------------+-----------------------------+-----------------------------+---------------+
              |                             |                             |
@@ -60,8 +77,10 @@ Standalone Linux server script: `scripts/linux_health_check.sh` emits structured
 ```text
 service-health-incident-monitor/
 ├── main.py                        # CLI entrypoint, Rich dashboard & JSON report exporter
+├── web_dashboard.py               # Zero-dependency HTTP Live Ops Dashboard & JSON API
 ├── config/
-│   └── targets.yaml               # Monitoring targets, thresholds, and alerting config
+│   ├── targets.yaml               # Local & Docker lab monitoring targets
+│   └── targets.render.yaml        # Cloud-ready monitoring targets for Render deployment
 ├── core/
 │   ├── config.py                  # YAML + environment variable configuration loader
 │   └── models.py                  # CheckResult, CheckStatus, Severity, IncidentRecord
@@ -74,12 +93,11 @@ service-health-incident-monitor/
 ├── scripts/
 │   └── linux_health_check.sh      # Standalone Linux JSON health-check & OOM log scanner
 ├── docker-compose.yml             # Local test lab (healthy Nginx + failing worker container)
-├── tests/                         # Comprehensive pytest suite with mocked failure modes
+├── render.yaml                    # One-click Render Blueprint definition
+├── Dockerfile                     # Container image for Live Ops Web Dashboard
+├── tests/                         # Comprehensive pytest suite (17 unit & dashboard tests)
 ├── state/                         # Persisted incident deduplication cache (incident_cache.json)
-├── reports/                       # Latest JSON health snapshot (latest_health.json)
-├── .env.example                   # Sample JIRA Cloud environment variables
-├── pyproject.toml
-└── requirements.txt
+└── reports/                       # Latest JSON health snapshot (latest_health.json)
 ```
 
 ---
@@ -128,11 +146,6 @@ Start a healthy Nginx container (`localhost:8080`) alongside a simulated failing
 ```bash
 docker compose up -d
 python main.py --config config/targets.yaml --dry-run --once
-```
-
-Clean up the lab when finished:
-
-```bash
 docker compose down
 ```
 
@@ -144,54 +157,13 @@ Run directly on any Linux host (or via SSH/cron/SSM) to produce structured JSON:
 ./scripts/linux_health_check.sh --disk-warn 80 --disk-crit 90 --processes sshd,cron,nginx
 ```
 
-### 6. Live Web Dashboard & One-Click Render Deploy (`render.yaml`)
-
-Run the interactive Web Dashboard locally (`http://localhost:8080`):
+### 6. Live Web Dashboard & Render Blueprint (`render.yaml`)
 
 ```bash
 python web_dashboard.py
 ```
 
-Or deploy directly to Render via [Render Blueprints](https://dashboard.render.com/blueprints) using the included `render.yaml` and `Dockerfile` (uses `config/targets.render.yaml` with interactive live scans and simulated P1 incident / JIRA cooldown deduplication).
-
----
-
-## Sample CLI Output
-
-```text
-                 Service Health & Incident Monitor (local-lab)
-┏━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ Category ┃ Target       ┃ Status   ┃ Severity    ┃ Summary                   ┃
-┡━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
-│ HOST     │ app-node CPU │ OK       │ None        │ CPU utilization at 30.9%  │
-│          │              │          │             │ (warn=80.0%, crit=95.0%)  │
-│ HOST     │ app-node     │ OK       │ None        │ Memory usage at 63.8%     │
-│          │ Memory       │          │             │ (8.69 GiB free / 24.0 GiB │
-│          │              │          │             │ total)                    │
-│ HOST     │ app-node     │ OK       │ None        │ Disk '/' at 9.0% (156.19  │
-│          │ Disk (/)     │          │             │ GiB free / 460.43 GiB     │
-│          │              │          │             │ total)                    │
-│ DNS      │ DNS          │ OK       │ None        │ Resolved example.com (A)  │
-│          │ example.com  │          │             │ -> 104.20.23.154 in 12ms  │
-│ TCP      │ lab-nginx    │ CRITICAL │ P1 Critical │ TCP connection to         │
-│          │              │          │             │ 127.0.0.1:8080 failed     │
-│ NETWORK  │ example-http │ OK       │ None        │ HTTP 200                  │
-│          │              │          │             │ https://example.com       │
-│          │              │          │             │ [TTFB=99.47ms,            │
-│          │              │          │             │ total=99.57ms]            │
-│ SSL      │ example-tls  │ OK       │ None        │ TLS certificate for       │
-│          │              │          │             │ example.com:443 expires   │
-│          │              │          │             │ in 77.2 days              │
-└──────────┴──────────────┴──────────┴─────────────┴───────────────────────────┘
-╭─────────────────────────────── Triage Summary ───────────────────────────────╮
-│ Checks: 11 total | 8 OK | 0 WARNING | 2 CRITICAL | 1 UNKNOWN                 │
-│ Alerting Mode: DRY-RUN (Mock JIRA) | Report: reports/latest_health.json      │
-│                                                                              │
-│ JIRA Triage Actions:                                                         │
-│   - CREATED OPS-1001 (tcp:127.0.0.1:8080) [P1 Critical]                      │
-│   - CREATED OPS-1002 (http:http://127.0.0.1:8080/) [P1 Critical]             │
-╰──────────────────────────────────────────────────────────────────────────────╯
-```
+Or deploy directly via [Render Blueprints](https://dashboard.render.com/blueprints) using [render.yaml](render.yaml).
 
 ---
 
@@ -215,19 +187,10 @@ Or deploy directly to Render via [Render Blueprints](https://dashboard.render.co
 
 ## Tier 2/3 Troubleshooting Workflow Guide
 
-### 1. Host Resource Exhaustion (CPU / Memory / Disk / Inodes / OOM)
-- **Disk full (`df -h` >= 90%)**: Run `du -xh --max-depth=2 / | sort -hr | head -n 20` to isolate growth. If `df` shows high usage without large files, inspect deleted-but-open file descriptors with `lsof +L1` and restart/reload the holding daemon.
-- **Inode exhaustion (`df -i` >= 90%)**: Even with free GB available, new file writes fail when inodes hit 100%. Locate directories with millions of small files (`find / -xdev -printf '%h\n' | sort | uniq -c | sort -rn | head`) and purge stale spool/session directories.
-- **OOM Killer / Memory spike**: Inspect `dmesg -T | grep -Ei 'oom|killed process'` (automated in `scripts/linux_health_check.sh`) and sort active processes by RSS (`ps aux --sort=-%mem | head -n 15`).
-
-### 2. Network, DNS, HTTP Latency & SSL Expiration
-- **DNS resolution failure**: Verify local resolver vs upstream (`dig example.com` vs `dig @8.8.8.8 example.com`), check `/etc/resolv.conf`, and inspect `systemd-resolved` or CoreDNS pods.
-- **High HTTP TTFB vs total time**: High TTFB points to origin compute/DB bottlenecks or TLS handshake overhead; normal TTFB with high total time points to large payloads or client-to-edge bandwidth constraints.
-- **Expiring TLS cert (`<30d` warn / `<7d` crit)**: Validate the live chain with `openssl s_client -connect host:443 -servername host` and trigger ACME/certbot/ACM renewal before expiry causes browser and API client outages.
-
-### 3. Container Crash & Log Triage
-- **State `OOMKilled` or `Exited (137)`**: Confirm via `docker inspect <container> --format '{{json .State}}'`. Increase container memory limits or fix application memory leaks.
-- **Log pattern hits (`ERROR`, `Timeout`, `Traceback`)**: Review context around the matched lines (`docker logs --tail 200 <container>`) and correlate timestamps with downstream database or upstream API health checks.
+- **Disk / Inode Exhaustion (`df -h` / `df -i` >= 90%):** Isolate heavy folders with `du -xh --max-depth=2 / | sort -hr | head -n 20`, locate deleted-but-open file descriptors with `lsof +L1`, and inspect directory file counts (`find / -xdev -printf '%h\n' | sort | uniq -c | sort -rn | head`).
+- **OOM Killer / Memory Spike:** Inspect `dmesg -T | grep -Ei 'oom|killed process'` (automated in `scripts/linux_health_check.sh`) and sort active processes by RSS (`ps aux --sort=-%mem | head -n 15`).
+- **DNS / TTFB / TLS Expiry:** Compare local vs upstream DNS (`dig example.com` vs `dig @8.8.8.8 example.com`), isolate backend vs network bottlenecks via TTFB vs total latency, and validate live TLS chains with `openssl s_client -connect host:443 -servername host`.
+- **Container Crash & Log Triage:** Check `docker inspect <container> --format '{{json .State}}'` for `OOMKilled` and tail contextual logs via `docker logs --tail 200 <container>`.
 
 ---
 
