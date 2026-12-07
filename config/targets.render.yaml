@@ -1,0 +1,71 @@
+environment: render-cloud
+
+host:
+  enabled: true
+  cpu_warn_pct: 80.0
+  cpu_crit_pct: 95.0
+  mem_warn_pct: 85.0
+  mem_crit_pct: 95.0
+  disk_warn_pct: 80.0
+  disk_crit_pct: 90.0
+  inode_warn_pct: 80.0
+  inode_crit_pct: 90.0
+  disk_paths:
+    - "/"
+  services:
+    linux: []
+    windows: []
+    darwin: []
+
+network:
+  enabled: true
+  dns:
+    - host: "example.com"
+      record_type: "A"
+      timeout_seconds: 3.0
+    - host: "github.com"
+      record_type: "A"
+      timeout_seconds: 3.0
+  tcp:
+    - name: "github-https-tcp"
+      host: "github.com"
+      port: 443
+      timeout_seconds: 3.0
+  http:
+    - name: "example-https"
+      url: "https://example.com"
+      expected_status: 200
+      timeout_seconds: 5.0
+      latency_warn_ms: 1000
+      latency_crit_ms: 3000
+    - name: "github-api-https"
+      url: "https://api.github.com/zen"
+      expected_status: 200
+      timeout_seconds: 5.0
+      latency_warn_ms: 1000
+      latency_crit_ms: 3000
+  ssl:
+    - name: "example-tls"
+      host: "example.com"
+      port: 443
+      warn_days: 30
+      crit_days: 7
+      timeout_seconds: 5.0
+    - name: "github-tls"
+      host: "github.com"
+      port: 443
+      warn_days: 30
+      crit_days: 7
+      timeout_seconds: 5.0
+
+docker:
+  enabled: false
+
+alerting:
+  enabled: true
+  cooldown_seconds: 1800
+  state_file: "state/incident_cache.json"
+  report_file: "reports/latest_health.json"
+  jira:
+    project_key: "OPS"
+    issue_type: "Incident"

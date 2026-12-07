@@ -144,6 +144,16 @@ Run directly on any Linux host (or via SSH/cron/SSM) to produce structured JSON:
 ./scripts/linux_health_check.sh --disk-warn 80 --disk-crit 90 --processes sshd,cron,nginx
 ```
 
+### 6. Live Web Dashboard & One-Click Render Deploy (`render.yaml`)
+
+Run the interactive Web Dashboard locally (`http://localhost:8080`):
+
+```bash
+python web_dashboard.py
+```
+
+Or deploy directly to Render via [Render Blueprints](https://dashboard.render.com/blueprints) using the included `render.yaml` and `Dockerfile` (uses `config/targets.render.yaml` with interactive live scans and simulated P1 incident / JIRA cooldown deduplication).
+
 ---
 
 ## Sample CLI Output

@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: service-health-incident-monitor
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    envVars:
+      - key: CONFIG_PATH
+        value: config/targets.render.yaml
